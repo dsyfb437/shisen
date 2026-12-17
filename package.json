@@ -1,0 +1,56 @@
+{
+  "name": "shisen",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A Markdown-powered static wiki inspired by Wikipedia, built on Quartz.",
+  "license": "MIT",
+  "keywords": [
+    "wiki",
+    "markdown",
+    "static-site-generator",
+    "quartz",
+    "personal-wiki",
+    "knowledge-base"
+  ],
+  "bin": {
+    "shisen": "bin/shisen.mjs"
+  },
+  "files": [
+    "bin/shisen.mjs",
+    "src/**/*.mjs",
+    "src/components/*.ts",
+    "src/components/*.tsx",
+    "src/quartz/*.ts",
+    "src/quartz/*.yaml",
+    "src/styles/*.scss",
+    "src/styles/*.svg",
+    "src/scripts/*.js",
+    "example/index.md",
+    "example/shisen.config.ts",
+    "example/notes/*.md",
+    "example/assets/paths.svg",
+    "docs/Quartz-LICENSE.txt",
+    "docs/configuration.md",
+    "docs/deployment.md",
+    "docs/development.md",
+    "docs/images/home.jpg",
+    "docs/images/article.jpg",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "dev": "node bin/shisen.mjs dev example",
+    "build": "node bin/shisen.mjs build example",
+    "check": "node bin/shisen.mjs check example",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "typecheck": "node scripts/typecheck.mjs",
+    "test:package": "node scripts/test-package.mjs",
+    "verify": "npm run typecheck && npm test && npm run build && npm run test:package"
+  },
+  "engines": {
+    "node": "^22.22.0 || >=24",
+    "npm": ">=10.9.2"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.shisen-*/
+*.log
+.obsidian/
+.DS_Store
+*.tgz
+.env
+.env.*
+/release/

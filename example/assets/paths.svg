@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 236" role="img" aria-label="从甲到乙、丙，再到丁的阅读路径">
+  <defs>
+    <marker id="end" markerUnits="userSpaceOnUse" orient="auto" refX="8" refY="5" markerWidth="10" markerHeight="10"><path d="M0 0 9 5 0 10 2 5Z" fill="#47678b"/></marker>
+    <pattern id="grid" width="16" height="16" x="4" y="6" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#e1e6e8"/></pattern>
+  </defs>
+  <path fill="#faf9f6" d="M0 0h360v236H0z"/>
+  <path fill="url(#grid)" d="M0 0h360v236H0z"/>
+  <g fill="none" stroke="#47678b" stroke-width="2" marker-end="url(#end)">
+    <path d="M74 98Q106 60 144 54"/>
+    <path d="M74 138Q106 176 144 182"/>
+    <path d="M211 56Q251 60 282 98"/>
+    <path d="M211 180Q251 176 282 138"/>
+    <path d="M180 84V148"/>
+  </g>
+  <g fill="#fff" stroke="#47678b" stroke-width="2.5">
+    <circle cx="52" cy="118" r="27" fill="#294d78"/><circle cx="180" cy="52" r="27"/>
+    <circle cx="180" cy="184" r="27"/><circle cx="308" cy="118" r="27" fill="#fff5ed" stroke="#af543c"/>
+  </g>
+  <g font-size="26" font-family="serif" text-anchor="middle" fill="#294d78">
+    <text x="52" y="127" fill="#fff">甲</text><text x="180" y="61">乙</text>
+    <text x="180" y="193">丙</text><text x="308" y="127" fill="#a54832">丁</text>
+  </g>
+</svg>

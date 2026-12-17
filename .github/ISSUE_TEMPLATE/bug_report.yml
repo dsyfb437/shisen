@@ -1,0 +1,27 @@
+name: 问题报告
+description: 提供一个能独立复现的最小示例
+body:
+  - type: markdown
+    attributes:
+      value: 请先移除私人内容和凭据。安全问题请参阅 SECURITY.md。
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 复现步骤
+      description: 写明使用的命令、目录结构及必要的原稿和配置片段。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 预期效果与实际结果
+      description: 界面问题可以附截图，构建失败请附相关错误信息。
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: Shisen、Node.js、npm、操作系统及浏览器版本。
+    validations:
+      required: true
