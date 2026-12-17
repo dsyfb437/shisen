@@ -1,6 +1,6 @@
 import { once } from "node:events"
 import { createServer } from "node:http"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { bootstrap, cache, dependency, requireQuartz } from "../quartz/engine.mjs"
@@ -26,14 +26,41 @@ export async function startPreview(root, options) {
       res.writeHead(403)
       return res.end()
     }
+    const [pathname] = req.url.split("?")
+    const query = req.url.slice(pathname.length)
+    if (config.prefix && pathname === config.prefix) {
+      res.writeHead(308, { Location: config.prefix + "/" + query })
+      return res.end()
+    }
     if (config.prefix && !req.url.startsWith(config.prefix + "/")) {
       res.writeHead(302, { Location: config.prefix + "/" })
       return res.end()
     }
     req.url = req.url.slice(config.prefix.length)
     try {
+      const out = join(current, "public")
+      // Relative assets on a mounted index page need the final slash.
+      const local = pathname.slice(config.prefix.length)
+      if (!local.endsWith("/") && !local.startsWith("//")) {
+        let decoded
+        try {
+          decoded = decodeURIComponent(local)
+        } catch {}
+        if (
+          decoded?.startsWith("/") &&
+          !/[\\:\0]/.test(decoded) &&
+          decoded
+            .slice(1)
+            .split("/")
+            .every((part) => part && part !== "." && part !== "..") &&
+          (await stat(join(out, decoded, "index.html")).catch(() => null))?.isFile()
+        ) {
+          res.writeHead(308, { Location: pathname + "/" + query })
+          return res.end()
+        }
+      }
       await handler(req, res, {
-        public: join(current, "public"),
+        public: out,
         cleanUrls: true,
         directoryListing: false,
       })
@@ -77,8 +104,8 @@ export async function startPreview(root, options) {
 
   try {
     current = await build(config, "dev", path)
-    const paths = ["index.md", "notes", "assets", "sources", "shisen.config.ts"].map((name) =>
-      join(root, name),
+    const paths = ["index.md", "notes", "assets", "sources", "example", "shisen.config.ts"].map(
+      (name) => join(root, name),
     )
     for (const code of [
       "components",

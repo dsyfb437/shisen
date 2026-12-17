@@ -20,6 +20,12 @@ Shisen 调用固定版本的 Quartz 及其插件。每次构建在临时目录�
 
 空文件不会交给 Markdown 渲染器。引用它们的链接变成目录中的待写标记。解析后的目录树决定归属和顺序。每篇文章只在 HTML 中附带自身的检索信息。构建器遍历最终网页，将这些信息和实际锚点合并到 `static/contentIndex.json`。浏览器加载这份索引后即可按标题、别名、小节或正文检索。
 
+### 挂载其它站点
+
+[旧站接入示例](configuration.md)使用 `afterRender`，在渲染完成、发布校验开始之前把快照放入临时目录。只遍历渲染器生成的 HTML 以建立本站索引。回调抛出异常、挂载的本地索引缺失或校验失败时，会保留上一次成功的预览或正式产物。旧站同时用到 `Notes/` 和 `notes/` 等路径时，缓存与最终输出都需要区分大小写。
+
+附属站点的搜索逻辑见 [companion.js](../src/scripts/companion.js)。配置了 `previousStoragePrefix` 时，[migrate.js](../src/scripts/migrate.js) 会在本站阅读脚本之前运行。未配置的站点不会加载这两项功能。
+
 ## 缓存与首次安装
 
 默认缓存位于 `$XDG_CACHE_HOME/shisen`，没有设置该变量时使用 `~/.cache/shisen`。不同引擎版本、摘要、平台和处理器架构使用独立目录。安装先在临时目录完成，成功后再改名。安装器在解压副本中将 `minimatch` 从 11.0.9 固定到 11.0.10，详见[第三方说明](../THIRD_PARTY_NOTICES.md)。补丁也参与缓存键计算。随后使用修补后的锁文件执行 `npm ci`，禁用安装脚本。

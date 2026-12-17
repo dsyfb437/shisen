@@ -81,6 +81,7 @@ export async function exportContent(config, input) {
     throw Error("站点根目录需要 notes/ 文件夹")
   const files = [
     join(root, "index.md"),
+    ...config.previewPages.map((name) => join(root, name)),
     ...(await list(directory)).filter(
       (path) => path.endsWith(".md") && sitePath(slash(relative(root, path)), "notes"),
     ),
@@ -161,7 +162,7 @@ export async function exportContent(config, input) {
     await writeFile(dest, text + "\n")
     live.push(rel)
   }
-  for (const item of config.navigation) {
+  for (const item of [...config.navigation, config.volumesLink].filter(Boolean)) {
     if (item.url.startsWith("notes/") && !pages.get(join(root, item.url)))
       errors.push("shisen.config.ts 导航未指向有效页面 " + item.url)
   }

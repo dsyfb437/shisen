@@ -55,7 +55,7 @@ test("static site, section links, draft promotion, backreferences and isolated a
   await writeFile(join(dir, "sources/unlinked.txt"), "not for publication")
   await writeFile(
     join(dir, "notes/书签.md"),
-    "# 书签\n\n[直达小节](超文本.md#阅读路径)\n\n`[示例](未写.md)`",
+    "# 书签\n\n[直达小节](超文本.md#阅读路径)\n\n另见[索引](跨专题索引.md)。\n\n- [2.2 跨专题索引](跨专题索引.md)\n\n`[示例](未写.md)`",
   )
   ok("build", dir, "--base", "/demo/")
   const dist = join(dir, "dist")
@@ -80,7 +80,12 @@ test("static site, section links, draft promotion, backreferences and isolated a
   assert.equal(Object.values(data).filter((p) => p.record?.entry).length, 11)
   assert.deepEqual(data["notes/超文本"].record.aliases, ["Hypertext"])
   assert.equal(data["notes/超文本"].record.url, "/demo/notes/超文本")
-  assert.equal(data["notes/编写与编排"].record.kind, "分册目录")
+  assert.equal(data["notes/编写与编排"].record.kind, "使用手册")
+  assert.match(await read(dist, "notes/编写与编排.html"), /aria-current="page">使用手册</)
+  assert.equal(data["notes/编写与编排"].record.directory, true)
+  assert.equal(data["notes/书签"].record.directory, false)
+  assert.match(data["notes/书签"].content, /索引/)
+  assert(!data["notes/书签"].sections.some((s) => s.pending))
   const pending = data["notes/编写与编排"].sections.filter((s) => s.pending)
   assert.deepEqual(
     pending.map((s) => s.id),

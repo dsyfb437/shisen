@@ -148,10 +148,17 @@ export async function stage(work, config) {
     ["components/Book.tsx", "Book.tsx"],
     ["components/catalogue.ts", "catalogue.ts"],
     ["styles/book.scss", "quartz/styles/custom.scss"],
-    ["scripts/client.js", "quartz/static/book.js"],
   ]) {
     await cp(join(source, file), join(work, to))
   }
+
+  const migration = config.previousStoragePrefix
+    ? await readFile(join(source, "scripts/migrate.js"), "utf8")
+    : ""
+  const client = await readFile(join(source, "scripts/client.js"), "utf8")
+  await writeFile(join(work, "quartz/static/book.js"), migration + client)
+  if (config.companion?.search)
+    await cp(join(source, "scripts/companion.js"), join(work, "quartz/static/companion.js"))
 
   const { parse, stringify } = requireQuartz("yaml")
   const yaml = parse(await readFile(join(source, "quartz/quartz.config.yaml"), "utf8"))
@@ -160,7 +167,11 @@ export async function stage(work, config) {
   yaml.configuration.theme.colors.darkMode.secondary = config.darkLinkColor
   yaml.configuration.baseUrl = config.host + config.prefix
   await writeFile(join(work, "quartz.config.yaml"), stringify(yaml))
-  const { root, ...site } = config
+  const { root, afterRender, previewPages, ...site } = config
+  for (const name of config.siteAssets) {
+    const dest = join(work, "quartz/static/site", name.slice("assets/".length))
+    await cp(join(root, name), dest)
+  }
   await writeFile(join(work, "home.json"), JSON.stringify(site))
 
   const sharp = requireQuartz("sharp")

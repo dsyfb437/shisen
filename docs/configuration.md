@@ -37,7 +37,7 @@ export default {
 | `title` | `Shisen` | 页头和首页的站名 |
 | `subtitle` | 个人百科全书 | 标志旁的小字，传入空字符串可隐藏 |
 | `signature` | 空 | 首页署名，显示为纯文字 |
-| `volumesTitle` | 分册目录 | 分册栏标题，有分册时才显示 |
+| `volumesTitle` | 分册目录 | 分册栏标题及目录页签、检索结果中的分册名称 |
 | `url` | `https://localhost/` | 正式站点的完整 HTTPS 网址，包含子路径 |
 | `navigation` | `[]` | 第一项位于页头，其余在主菜单。链接填写 `notes/` 下的非空原文路径或外部网址 |
 | `logo` | 书形标志 | 站点根目录下的图片路径，如 `assets/logo.svg` |
@@ -101,6 +101,8 @@ tags: [专题]
 - [1.2 星等](星等.md)
 ```
 
+正文提及待写小节时，只有目录中的位置会作为待写结果列出。一般提及仍可在正文中搜索。
+
 如果 `星等.md` 为空，网页会保留「1.2 星等」的位置，搜索结果带「待写」字样。写入正文后重新构建，该链接变为普通条目链接。若希望首页分册栏也带编号，在目标页中写 `# 1.2 星等`。文件不存在会按断链报错。参考[示例分册](../example/notes/编写与编排.md)。
 
 ## 链接、插图和附件
@@ -110,6 +112,67 @@ tags: [专题]
 - 开头的浮动插图使用 `illustration: assets/sky.svg` 和 `figureCaption`。路径相对站点根目录。参考[超文本](../example/notes/超文本.md)。
 - 示例中的[插图与公式](../example/notes/插图与公式.md)、[脚注](../example/notes/脚注.md)和 [Markdown](../example/notes/Markdown.md) 展示了片段链接、数学公式、表格和代码块。
 - 建议在站点的子目录之间使用普通 Markdown 相对链接。Obsidian 风格语法由 Quartz 解析，附件收集及待写替换使用标准 Markdown 链接。
+
+## 接入已有站点
+
+把站点原有的文章保留在 `notes/`。已有课程目录可继续用 `课程` 标签。把专题和分册的链接写在 `index.md`，再设置站名、导航和资料入口。不要在已有目录里运行 `init`。
+
+```ts
+export default ({ preview }: { preview: boolean }) => ({
+  title: "观测手册",
+  volumesTitle: "观测课程",
+  volumesLink: { label: "图表与数据", url: "notes/资料目录.md" },
+  siteAssets: ["assets/print.css", "assets/diagram.js", "assets/type/label.woff2"],
+  previewPages: ["example/试读.md"],
+  navigation: [
+    { label: "观测日志", url: preview ? "http://127.0.0.1:4321/" : "https://example.org/log/" },
+  ],
+})
+```
+
+以上路径是示例。只保留自己用到的选项。配置既可以导出对象，也可以导出返回配置对象的函数，函数接收 `preview`、`port` 和命令行传入的 `base`。
+
+- `volumesLink` 在分册列表下方显示一个链接，写法同 `navigation`。只有分册存在时才显示。
+- `siteAssets` 逐一指定要发布的站点资源。构建器把 `assets/` 下列出的文件复制到 `static/site/`，保留子目录。每页加载其中的 `.css`，在阅读脚本之后按顺序执行 `.js`。CSS 中引用的字体、背景图也要列出。只使用可信脚本。
+- `previewPages` 仅在 `dev` 加入指定的 `example/` 下的 Markdown。给试读页加上 `tags: [样稿]` 可以从条目统计和检索结果中排除它。正式构建和 `check` 都跳过这些文件。提交到公开仓库的样稿依然可读。
+- `previousStoragePrefix` 可填写旧站存储键的公共前缀。例如旧键名为 `manual.tone`，填 `"manual."`。浏览器只导入有效的颜色、字号、宽度、侧栏开关和最近 50 个阅读位置，保留旧键和已有的新设置。只有协议、主机和端口相同的页面才共用这份存储。
+
+## 同时查阅另一座 Wiki
+
+设置 `companion` 后，首页显示入口和页尾链接，内页的主菜单也能前往另一座站。默认只提供链接。启用 `search` 后，读者第一次实际搜索时才会加载对方的 `static/contentIndex.json`。匹配范围包括 `notes/` 下的标题、别名和正文，结果单独列出。搜索词留在浏览器中，另一座站的条目不会加入本站条目数、随机阅读和历史记录。
+
+```ts
+export default {
+  companion: {
+    label: "前一版",
+    url: "https://example.org/edition/",
+    search: true,
+    footer: "往年数据见{link}。",
+  },
+}
+```
+
+`footer` 可省略。填写时保留一个 `{link}` 表示链接位置。网址以斜杠结尾。跨域读取索引需要对方允许 CORS，加载失败时仍可点击入口前往。浏览器请求固定的索引文件，不会附带登录凭据。
+
+### 把静态快照放在同一域名
+
+假设已有一份能从 `/edition/` 访问的静态站点，完整文件放在 `snapshot/`。使用相对于站点根目录的 `edition/`，Shisen 会为链接加上部署路径。下面的配置把快照复制到每次新构建的输出中。
+
+```ts
+import { cp, mkdir } from "node:fs/promises"
+import { join } from "node:path"
+
+export default {
+  companion: { label: "前一版", url: "edition/", search: true },
+  async afterRender({ root, out }: { root: string; out: string }) {
+    const target = join(out, "edition")
+    await mkdir(target)
+    await cp(join(root, "snapshot"), target, { recursive: true })
+  },
+}
+```
+
+`afterRender` 在三个命令中都会执行。参数 `root` 是原稿目录，`out` 是当前构建的临时输出，还可读取 `prefix` 和 `preview`。在此处补充要发布的静态文件。不要覆盖已有页面。快照内部的链接、大小写与跳转规则由站点维护，Shisen 会检查本站页面指向的本地资源，启用联合搜索时也会检查同站索引文件。挂载的旧网页不参与本站索引生成。修改配置引入的脚本或快照后，请重启预览。
 
 ## 公开范围
 

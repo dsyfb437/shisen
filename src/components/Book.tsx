@@ -13,8 +13,12 @@ import {
 } from "./catalogue"
 import settings from "./home.json"
 
-const home: Omit<typeof settings, "navigation"> & {
-  navigation: { label: string; url: string }[]
+type SiteLink = { label: string; url: string }
+const home: Omit<typeof settings, "navigation" | "volumesLink" | "companion" | "siteAssets"> & {
+  navigation: SiteLink[]
+  volumesLink: SiteLink | null
+  companion: (SiteLink & { search: boolean; footer: string }) | null
+  siteAssets: string[]
 } = settings
 
 const icons = {
@@ -24,6 +28,7 @@ const icons = {
   glasses:
     "M10 14a4 4 0 1 0-8 0 4 4 0 1 0 8 0Zm12 0a4 4 0 1 0-8 0 4 4 0 1 0 8 0Zm-12 0q2-2 4 0M2 14 5 5h2m15 9-3-9h-2",
   list: "M2 5h2M2 12h2M2 19h2M8 5h14M8 12h14M8 19h14",
+  book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14",
   expand: "M3 8h13v12H3zM8 5V3h13v12h-2",
 }
 function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
@@ -122,9 +127,10 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
           slug,
           aliases: aliases(note),
           entry: isEntry(note),
+          directory: Boolean(directory),
           kind: directory
             ? directory.volume
-              ? "分册目录"
+              ? home.volumesTitle
               : "专题"
             : parents.map((d) => title(d.note)).join(" / "),
         }
@@ -157,6 +163,16 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
       首页
     </a>
   )
+  const { companion, volumesLink } = home
+  const extraLink = companion && (
+    <a class={atHome ? "companion" : undefined} href={companion.url}>
+      {companion.label}
+    </a>
+  )
+  const [before, after] = companion?.footer.split("{link}") || []
+  const siteAssets = (home.siteAssets || []).map((name) =>
+    asset("site/" + encodedPath(name.slice("assets/".length))),
+  )
   const header = (
     <header class="header">
       <button
@@ -179,7 +195,10 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
         {home.repository && (
           <a href={home.repository + "/commits/" + encodedPath(home.branch) + "/"}>全站修订</a>
         )}
-        {(home.repository || home.navigation.length > 1) && <div class="group-title">站点</div>}
+        {(home.repository || companion || home.navigation.length > 1) && (
+          <div class="group-title">站点</div>
+        )}
+        {extraLink}
         {home.navigation.slice(1).map((item) => (
           <a key={item.url} href={navHref(item.url)}>
             {item.label}
@@ -222,6 +241,7 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
       <nav class="headnav" aria-label="站点导航">
         {homeLink}
         {random}
+        {atHome && extraLink}
         {highlight && <a href={navHref(highlight.url)}>{highlight.label}</a>}
       </nav>
     </header>
@@ -230,7 +250,7 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
     return (
       <nav class="tabs" aria-label="页面导航">
         <a href={atHome ? "#shelves" : "#article"} aria-current="page">
-          {atHome ? "首页" : directory ? (directory.volume ? "分册目录" : "专题") : "条目"}
+          {atHome ? "首页" : directory ? (directory.volume ? home.volumesTitle : "专题") : "条目"}
         </a>
         <button data-index>条目索引</button>
         {!atHome && (
@@ -396,11 +416,27 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
                   </div>
                 )
               })}
+              {volumesLink && (
+                <div class="resource-row">
+                  <a href={navHref(volumesLink.url)}>
+                    <Icon name="book" size={17} />
+                    {volumesLink.label}
+                  </a>
+                </div>
+              )}
             </section>
           )}
         </div>
         <footer class="bottom-strip">
-          <span>由 Shisen 构建</span>
+          {companion ? (
+            <span>
+              {before}
+              <a href={companion.url}>{companion.label}</a>
+              {after}
+            </span>
+          ) : (
+            <span>由 Shisen 构建</span>
+          )}
           <a href="#top">回到页首</a>
         </footer>
       </main>
@@ -545,9 +581,17 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
       style={{ "--link": "light-dark(" + home.linkColor + "," + home.darkLinkColor + ")" }}
       data-record={record && JSON.stringify(record)}
       data-scope={home.scope}
+      data-previous-storage={home.previousStoragePrefix || undefined}
+      data-companion={companion?.search ? companion.url : undefined}
+      data-companion-label={companion?.search ? companion.label : undefined}
       data-view={atHome || missing ? "home" : "entry"}
       data-toc={toc.length ? "shown" : "hidden"}
     >
+      {siteAssets
+        .filter((src) => src.endsWith(".css"))
+        .map((href) => (
+          <link key={href} rel="stylesheet" href={href} />
+        ))}
       {header}
       <div class="workspace">
         {atHome ? (
@@ -576,6 +620,11 @@ function render({ componentData: data, pageBody: Content }: PageFrameProps) {
       </dialog>
       <aside class="peek" hidden />
       <script defer src={asset("book.js")} />
+      {siteAssets
+        .filter((src) => src.endsWith(".js"))
+        .map((src) => (
+          <script key={src} defer src={src} />
+        ))}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
 import { realpath, stat } from "node:fs/promises"
 import { registerHooks } from "node:module"
@@ -36,6 +37,37 @@ export async function siteFile(root, path) {
   }
 }
 
+function navigationLink(item, field) {
+  if (!item || typeof item.label !== "string" || !item.label.trim() || typeof item.url !== "string")
+    throw Error(field + " 需要 label 和 url")
+  if (sitePath(item.url, "notes") && item.url.endsWith(".md"))
+    return { label: item.label, url: item.url }
+  return { label: item.label, url: webAddress(item.url, field + ".url").href }
+}
+
+// Mounted sites follow the main site's deployment prefix. A remote companion
+// needs its own explicit origin and a root URL, never a protocol-relative URL.
+function companionSite(item, prefix) {
+  if (item === undefined) return null
+  if (!item || typeof item.label !== "string" || !item.label.trim() || typeof item.url !== "string")
+    throw Error("companion 需要 label 和 url")
+  const { label, url, search = false, footer = "{link}" } = item
+  if (typeof search !== "boolean") throw Error("companion.search 应为布尔值")
+  if (typeof footer !== "string" || footer.split("{link}").length !== 2)
+    throw Error("companion.footer 中需要一个 {link}")
+  if (/^(?:[\w-]+\/)+$/.test(url)) return { label, url: prefix + "/" + url, search, footer }
+  const external = webAddress(url, "companion.url")
+  if (external.search || external.hash || !external.pathname.endsWith("/"))
+    throw Error("companion.url 应为以 / 结尾的站点根地址")
+  return { label, url: external.href, search, footer }
+}
+
+function fileList(files = [], field, folder) {
+  if (!Array.isArray(files) || files.some((name) => !sitePath(name, folder)))
+    throw Error(field + " 需要 " + folder + "/ 下的文件路径数组")
+  return [...new Set(files)]
+}
+
 export async function readConfig(root, { preview = false, port = 8787, base } = {}) {
   const file = join(root, "shisen.config.ts")
   let raw = {}
@@ -43,7 +75,8 @@ export async function readConfig(root, { preview = false, port = 8787, base } = 
     await siteFile(root, file)
     // The site's parent project may use CommonJS. Treat just the config
     // as ESM TypeScript, preserving normal resolution for everything it imports.
-    const target = pathToFileURL(file).href + "?t=" + Date.now()
+    // Consecutive reloads can share a millisecond, but must never share an ESM cache key.
+    const target = pathToFileURL(file).href + "?v=" + randomUUID()
     const hooks = registerHooks({
       load(url, context, nextLoad) {
         return nextLoad(url, url === target ? { ...context, format: "module-typescript" } : context)
@@ -57,12 +90,14 @@ export async function readConfig(root, { preview = false, port = 8787, base } = 
       hooks.deregister()
     }
   }
+  if (typeof raw === "function") raw = await raw({ preview, port, base })
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw Error("shisen.config.ts 应使用 export default 导出一个对象")
   for (const field of [
     "title",
     "subtitle",
     "signature",
+    "previousStoragePrefix",
     "volumesTitle",
     "url",
     "repository",
@@ -88,19 +123,19 @@ export async function readConfig(root, { preview = false, port = 8787, base } = 
   const prefix = path.replace(/\/+$/, "")
   if (raw.navigation !== undefined && !Array.isArray(raw.navigation))
     throw Error("navigation 必须是数组")
-  const navigation = (raw.navigation || []).map((item, index) => {
-    const field = "navigation[" + index + "]"
-    if (
-      !item ||
-      typeof item.label !== "string" ||
-      !item.label.trim() ||
-      typeof item.url !== "string"
-    )
-      throw Error(field + " 需要 label 和 url")
-    if (sitePath(item.url, "notes") && item.url.endsWith(".md"))
-      return { label: item.label, url: item.url }
-    return { label: item.label, url: webAddress(item.url, field + ".url").href }
-  })
+  const navigation = (raw.navigation || []).map((item, index) =>
+    navigationLink(item, "navigation[" + index + "]"),
+  )
+  const volumesLink =
+    raw.volumesLink === undefined ? null : navigationLink(raw.volumesLink, "volumesLink")
+  const companion = companionSite(raw.companion, prefix)
+  const siteAssets = fileList(raw.siteAssets, "siteAssets", "assets")
+  for (const name of siteAssets) await siteFile(root, join(root, name))
+  const previewPages = preview ? fileList(raw.previewPages, "previewPages", "example") : []
+  if (previewPages.some((name) => !name.endsWith(".md")))
+    throw Error("previewPages 只接受 Markdown 文件")
+  if (raw.afterRender !== undefined && typeof raw.afterRender !== "function")
+    throw Error("afterRender 需要一个函数")
   if (raw.repository) {
     const repo = webAddress(raw.repository, "repository")
     if (repo.search || repo.hash) throw Error("仓库网址不能包含查询参数或片段")
@@ -125,6 +160,12 @@ export async function readConfig(root, { preview = false, port = 8787, base } = 
     signature: raw.signature || "",
     volumesTitle: raw.volumesTitle || "分册目录",
     navigation,
+    volumesLink,
+    companion,
+    previousStoragePrefix: raw.previousStoragePrefix || "",
+    siteAssets,
+    previewPages,
+    afterRender: raw.afterRender,
     logo: raw.logo || "",
     repository: raw.repository?.replace(/\/+$/, "") || "",
     branch: raw.branch || "main",

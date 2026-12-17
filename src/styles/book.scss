@@ -407,7 +407,7 @@ body {
     scrollbar-width: thin;
   }
   // Only offer header shortcuts in the main menu when the header omits them.
-  .primary :is(.random, .tofront) {
+  .primary :is(.random, .tofront, .companion) {
     display: none;
   }
   .tools:not(.popup) {
@@ -794,6 +794,20 @@ body {
       serif;
     color: var(--sub);
     white-space: nowrap;
+  }
+  .resource-row {
+    padding-top: 0.83em;
+    border-top: 1px solid var(--rule);
+    margin-top: 0.14em;
+  }
+  .resource-row a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.62em;
+    font: 400 0.93em/1.62 var(--sf);
+  }
+  .resource-row svg {
+    color: var(--sub);
   }
   .syllabus .chlist {
     padding: 0.22em 0.05em 0;
@@ -1442,6 +1456,21 @@ body {
     text-align: right;
     text-wrap: balance;
   }
+  .companion-hits:not(:empty) {
+    border-top: 1px solid var(--line);
+    background: var(--well);
+  }
+  .companion-hits .group-title {
+    color: var(--sub);
+    font-size: 12px;
+    font-weight: 500;
+    margin: 0 13px;
+    padding: 8px 0 6px;
+  }
+  .matches .companion-hits .hit {
+    font-size: 13px;
+    padding-block: 7px;
+  }
   .matches button {
     color: var(--link);
     padding-inline: 13px;
@@ -1627,6 +1656,14 @@ body {
     }
     .site small {
       font-size: 12px;
+    }
+  }
+  @media (max-width: 572px), (min-width: 620px) and (max-width: 744px) {
+    .headnav .companion {
+      display: none;
+    }
+    .primary .companion {
+      display: flex;
     }
   }
   @media (min-width: 620px) and (max-width: 744px) {

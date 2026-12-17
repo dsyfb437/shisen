@@ -29,7 +29,9 @@ export async function audit(out, html, prefix = "", live = []) {
       const { href, src, id } = node.properties
       if (page && id) {
         // Use the rendered anchor, not a second implementation of Quartz's slug rules.
-        const pending = node.properties.className?.includes("pending")
+        // An article can mention a forthcoming chapter many times. Only its
+        // directory declares a pending section; prose remains ordinary full text.
+        const pending = page.record?.directory && node.properties.className?.includes("pending")
         const name = pending ? node.children[0]?.value : node.properties.dataHeading
         if (name) {
           let start = lines.indexOf(

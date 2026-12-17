@@ -36,6 +36,8 @@ try {
     "THIRD_PARTY_NOTICES.md",
     "docs/Quartz-LICENSE.txt",
     "src/styles/mark.svg",
+    "src/scripts/companion.js",
+    "src/scripts/migrate.js",
     "bin/shisen.mjs",
     "example/notes/跨专题索引.md",
   ])

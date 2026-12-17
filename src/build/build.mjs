@@ -53,7 +53,20 @@ export async function build(config, command, previewPath) {
         file.endsWith(".html") &&
         !["assets", "sources", "static"].includes(relative(out, file).split(sep)[0]),
     )
-    await audit(out, html, config.prefix, live)
+    // Mounted sites keep their own indexes. Validate links to them from the
+    // pages we rendered, without merging their HTML into the primary graph.
+    const { root, preview, prefix, companion } = config
+    await config.afterRender?.({ root, out, preview, prefix })
+    if (companion?.search && companion.url.startsWith("/")) {
+      const index = join(out, companion.url.slice(prefix.length), "static/contentIndex.json")
+      try {
+        const value = JSON.parse(await readFile(index, "utf8"))
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("无效的索引")
+      } catch (error) {
+        throw Error(companion.label + " 的 static/contentIndex.json 不可用", { cause: error })
+      }
+    }
+    await audit(out, html, prefix, live)
     if (command === "build") await publish(out, config.root)
     if (command === "dev") {
       const next = await mkdtemp(join(previewPath, "revision-"))

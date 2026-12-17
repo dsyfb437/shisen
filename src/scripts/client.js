@@ -322,8 +322,35 @@
   const query = () => normalize(input.value).replace(/^§(?=\d)/, "")
   const currentHits = el("div")
   matches.append(currentHits)
+  const companion = book.dataset.companion
+  const label = book.dataset.companionLabel
+  const extraHits = el("div", null, "companion-hits")
+  if (companion) matches.append(extraHits)
+  let request, searchTimer
+  async function searchCompanion(q) {
+    clearTimeout(searchTimer)
+    request ??= import("./companion.js")
+      .then(({ loadCompanion }) => loadCompanion(companion, normalize, score))
+      .catch(() => {
+        request = null
+        return null
+      })
+    const lookup = await request
+    if (matches.hidden || query() !== q) return
+    extraHits.replaceChildren()
+    if (!lookup) {
+      extraHits.append(link(companion, "暂时无法检索，前往" + label, "fallback"))
+      return
+    }
+    const items = lookup(q)
+    if (items.length) {
+      extraHits.append(el("div", label, "group-title"))
+      renderHits(extraHits, items, 3, label + " · 搜索结果")
+    }
+  }
   let loaded = false
   function closeSearch() {
+    clearTimeout(searchTimer)
     matches.hidden = true
     $(".header").classList.remove("searching")
   }
@@ -408,11 +435,24 @@
     }
     const results = currentResults(q)
     renderHits(currentHits, results, q ? 6 : 10, "搜索结果")
-    if (!results.length) currentHits.append(el("div", "没有匹配的条目", "emptyhit"))
+    if (!results.length)
+      currentHits.append(el("div", companion ? "本站暂无匹配条目" : "没有匹配的条目", "emptyhit"))
   }
   function search() {
-    renderCurrent(query())
+    const q = query()
+    clearTimeout(searchTimer)
+    renderCurrent(q)
+    extraHits.replaceChildren()
     matches.hidden = false
+    if (q && companion) {
+      if (request) searchCompanion(q)
+      else
+        searchTimer = setTimeout(() => {
+          if (matches.hidden || query() !== q) return
+          extraHits.append(el("div", "正在检索" + label + "…", "emptyhit"))
+          searchCompanion(q)
+        }, 220)
+    }
   }
   const indexReady = Promise.resolve(typeof fetchData !== "undefined" ? fetchData : null)
     .then(loadCatalogue)
@@ -436,6 +476,8 @@
     if (matches.hidden) search()
     await indexReady
     if (matches.hidden || query() !== q) return
+    if (companion && !currentHits.querySelector("a.hit") && !extraHits.querySelector("a.hit"))
+      await searchCompanion(q)
     if (!matches.hidden && query() === q) matches.querySelector("a.hit")?.click()
   }
   document.addEventListener("keydown", (e) => {
